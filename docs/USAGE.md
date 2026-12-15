@@ -14,6 +14,8 @@ Once any task has a section, tabs appear on the top border:
 
 A section tab is a view of the same list, not a separate list. It hides the prefix, and movement, reordering, search, clearing, and `C` apply only to its tasks. Adding a task from a section tab suggests that section, and while the input is empty or a single partial word, `Tab` cycles through matching sections.
 
+When adding or editing a task with a section prefix, `Ctrl+U` clears the entire task body and leaves the cursor after the prefix. Press `Ctrl+U` again to clear the prefix too.
+
 `s` then a digit jumps to a tab by position (`s1` is `[*]`, `s0` the tenth), and `` ` `` finds a tab by fuzzy name. Switching to a tab that doesn't contain the selected task selects its first unfinished task. `'` returns to the tab and task you were on before your last jump; press it again to go back. `E` renames the current section on every task in it, and `L` / `H` move its tab without reordering any tasks. `M` moves the selected task to the bottom of a section you find by name, or to a new one after you confirm its name, and follows it to that tab.
 
 `/` searches the current tab for exact text. `f` finds a task on any tab by fuzzy match instead: type a few of its letters in order, such as `wfb` for `Work: Fix bug`, and `Enter` goes to the focused match. The view stays on the current tab if it shows that task, and otherwise switches to the task's own tab; `'` returns to where you were.

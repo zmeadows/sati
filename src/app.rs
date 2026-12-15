@@ -2080,6 +2080,14 @@ impl App {
                             | KeyCode::PageDown
                     )
             }
+            // Clearing a task body and then its section takes two distinct presses.
+            Mode::Adding(input, _) | Mode::Editing { input, .. }
+                if key.modifiers == KeyModifiers::CONTROL
+                    && matches!(key.code, KeyCode::Char('u' | 'U'))
+                    && input_section_name(input.text()).is_some() =>
+            {
+                false
+            }
             // Stepping through search results, picker matches, or section suggestions repeats
             // like switching tabs in Normal mode; none of them commits anything.
             Mode::Adding(_, _)
@@ -2185,6 +2193,7 @@ impl App {
 
         // The clear confirmation, the keyboard reference, and the template deletion
         // confirmation ignore modified keys.
+        let task_input = matches!(self.mode, Mode::Adding(..) | Mode::Editing { .. });
         let Some(input) = self.mode.text_input_mut() else {
             return Ok(true);
         };
@@ -2207,7 +2216,18 @@ impl App {
             (KeyModifiers::CONTROL, KeyCode::Char('f' | 'F')) => input.move_right(),
             (KeyModifiers::CONTROL, KeyCode::Char('d' | 'D')) => input.delete_after(),
             (KeyModifiers::CONTROL, KeyCode::Char('k' | 'K')) => input.delete_to_end(),
-            (KeyModifiers::CONTROL, KeyCode::Char('u' | 'U')) => input.delete_to_start(),
+            (KeyModifiers::CONTROL, KeyCode::Char('u' | 'U')) => {
+                if task_input && let Some(section) = input_section_name(input.text()) {
+                    *input = if input_task_body(input.text()).is_empty() {
+                        TextInput::default()
+                    } else {
+                        // Keep the name, colon, and first space, with the cursor at the end.
+                        input.text()[..section.len() + 2].into()
+                    };
+                } else {
+                    input.delete_to_start();
+                }
+            }
             // Windows reports AltGr text as Ctrl+Alt, which the backend cannot tell apart from
             // a literal Ctrl+Alt shortcut, so it is accepted as typed text in inputs only.
             (modifiers, KeyCode::Char(character))

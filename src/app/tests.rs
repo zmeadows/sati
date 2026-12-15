@@ -1798,6 +1798,12 @@ fn copying_a_task_copies_its_stored_text_without_the_prefix_inside_its_tab() {
     assert_eq!(notice(&empty), Some("Nothing to copy"));
 }
 
+fn clear_task_input(app: &mut App, fixture: &Fixture) {
+    let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    press(app, fixture, clear);
+    press(app, fixture, clear);
+}
+
 fn input_text(app: &App) -> &str {
     match &app.mode {
         Mode::Adding(input, _) | Mode::Editing { input, .. } | Mode::RenamingSection { input } => {
@@ -1821,6 +1827,13 @@ fn adding_on_a_section_tab_suggests_that_section_and_typing_accepts_it() {
     assert_eq!(input_text(&app), "work: x");
     assert_eq!(app.section_suggestion_suffix(), None);
 
+    press(
+        &mut app,
+        &fixture,
+        KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
+    );
+    assert_eq!(input_text(&app), "work: ");
+    type_keys(&mut app, &fixture, "x");
     press(&mut app, &fixture, KeyCode::Enter);
 
     assert_eq!(texts(&app), ["work: a", "Home: b", "work: x"]);
@@ -1888,11 +1901,7 @@ fn esc_and_ctrl_g_cancel_an_add_or_edit_even_while_a_suggestion_shows() {
 
             // Editing erases the text first so a suggestion can show.
             if start == 'e' {
-                press(
-                    &mut app,
-                    &fixture,
-                    KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
-                );
+                clear_task_input(&mut app, &fixture);
                 press(&mut app, &fixture, KeyCode::Tab);
             }
 
@@ -2012,11 +2021,7 @@ fn editing_an_erased_task_can_move_it_to_another_section() {
     assert_eq!(input_text(&app), "Work: a");
     assert_eq!(app.section_suggestion_suffix(), None);
 
-    press(
-        &mut app,
-        &fixture,
-        KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
-    );
+    clear_task_input(&mut app, &fixture);
     press(&mut app, &fixture, KeyCode::Tab);
     assert_eq!(app.section_suggestion_suffix().as_deref(), Some("Home: "));
 
@@ -2037,6 +2042,65 @@ fn editing_an_erased_task_can_move_it_to_another_section() {
     assert_eq!(texts(&app), ["Home: moved task", "Home: b"]);
     assert_eq!(app.view, SectionView::Named("home".into()));
     assert_eq!(app.list.selected(), Some(0));
+}
+
+#[test]
+fn ctrl_u_clears_a_sectioned_task_body_before_its_prefix() {
+    let fixture = Fixture::new();
+    let mut app = app_with_texts(&["仕事: old body"]);
+    let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    let id = app.tasks[0].id;
+
+    press(&mut app, &fixture, KeyCode::Char('e'));
+    press(&mut app, &fixture, KeyCode::Left);
+    press(&mut app, &fixture, clear);
+    repeat(&mut app, &fixture, clear.code, clear.modifiers);
+    assert_eq!(
+        app.mode,
+        Mode::Editing {
+            index: 0,
+            input: "仕事: ".into(),
+        }
+    );
+    assert_eq!(texts(&app), ["仕事: old body"]);
+    assert!(!fixture.task_path().exists());
+    assert!(!app.can_undo());
+
+    app.handle_paste("new body");
+    press(&mut app, &fixture, KeyCode::Enter);
+    assert_eq!(texts(&app), ["仕事: new body"]);
+    assert_eq!(app.tasks[0].id, id);
+    assert_eq!(fixture.storage.load_checklist().unwrap().tasks, app.tasks);
+
+    press(&mut app, &fixture, KeyCode::Char('e'));
+    press(&mut app, &fixture, clear);
+    press(&mut app, &fixture, KeyCode::Home);
+    press(&mut app, &fixture, clear);
+    assert_eq!(input_text(&app), "");
+    press(&mut app, &fixture, KeyCode::Esc);
+    assert_eq!(texts(&app), ["仕事: new body"]);
+    assert_eq!(app.history.len(), 1);
+    assert_eq!(fixture.storage.load_checklist().unwrap().tasks, app.tasks);
+}
+
+#[test]
+fn ctrl_u_dismisses_a_suggestion_and_clears_a_typed_prefix_in_two_presses() {
+    let fixture = Fixture::new();
+    let mut app = app_with_texts(&["Work: a"]);
+    let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    app.select_tab(named("work"));
+
+    press(&mut app, &fixture, KeyCode::Char('a'));
+    assert_eq!(app.section_suggestion_suffix().as_deref(), Some("Work: "));
+    press(&mut app, &fixture, clear);
+    assert_eq!(input_text(&app), "");
+    assert_eq!(app.section_suggestion_suffix(), None);
+
+    type_keys(&mut app, &fixture, "Home:   new task");
+    press(&mut app, &fixture, clear);
+    assert_eq!(input_text(&app), "Home: ");
+    press(&mut app, &fixture, clear);
+    assert_eq!(input_text(&app), "");
 }
 
 // Terminals reporting every key as an escape code send Shift, Ctrl, and lock keys on their own.
@@ -3058,11 +3122,7 @@ fn editing_a_task_into_another_section_saves_the_tab_it_moves_to() {
     let mut app = app_on_work_with_three_sections();
 
     press(&mut app, &fixture, KeyCode::Char('e'));
-    press(
-        &mut app,
-        &fixture,
-        KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
-    );
+    clear_task_input(&mut app, &fixture);
     app.handle_paste("Home: moved");
     press(&mut app, &fixture, KeyCode::Enter);
 
@@ -3078,11 +3138,7 @@ fn a_failed_save_of_an_edit_that_moves_sections_keeps_the_view() {
     fixture.storage.save(&app.tasks).unwrap();
 
     press(&mut app, &fixture, KeyCode::Char('e'));
-    press(
-        &mut app,
-        &fixture,
-        KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
-    );
+    clear_task_input(&mut app, &fixture);
     app.handle_paste("Home: moved");
     let before = task_state(&app);
     block_saves(&fixture);
@@ -4486,11 +4542,7 @@ fn typed_prefixes_set_the_section_field_and_edits_or_pastes_keep_it_consistent()
         ("Work: fix bug", Some("Work"), "fix bug"),
     ] {
         press(&mut app, &fixture, KeyCode::Char('e'));
-        press(
-            &mut app,
-            &fixture,
-            KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL),
-        );
+        clear_task_input(&mut app, &fixture);
         app.handle_paste(typed);
         press(&mut app, &fixture, KeyCode::Enter);
 
