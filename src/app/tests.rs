@@ -2045,6 +2045,69 @@ fn editing_an_erased_task_can_move_it_to_another_section() {
 }
 
 #[test]
+fn ctrl_a_moves_to_the_task_body_start_before_the_line_start() {
+    let fixture = Fixture::new();
+    let text = "仕事: old body";
+    let start = KeyEvent::new(KeyCode::Char('a'), KeyModifiers::CONTROL);
+    let assert_input = |app: &App, cursor| {
+        let (Mode::Adding(input, _) | Mode::Editing { input, .. }) = &app.mode else {
+            panic!("expected a task input");
+        };
+        assert_eq!(input.text(), text);
+        assert_eq!(input.cursor(), cursor);
+    };
+
+    for mode_key in ['a', 'e'] {
+        let mut app = app_with_texts(&[text]);
+        let before = task_state(&app);
+        press(&mut app, &fixture, KeyCode::Char(mode_key));
+        if mode_key == 'a' {
+            app.handle_paste(text);
+        }
+
+        press(&mut app, &fixture, start);
+        assert_input(&app, "仕事: ".len());
+        repeat(&mut app, &fixture, start.code, start.modifiers);
+        assert_input(&app, "仕事: ".len());
+        press(&mut app, &fixture, start);
+        assert_input(&app, 0);
+        press(&mut app, &fixture, start);
+        assert_input(&app, 0);
+
+        press(&mut app, &fixture, KeyCode::Right);
+        press(&mut app, &fixture, start);
+        assert_input(&app, 0);
+
+        press(&mut app, &fixture, KeyCode::End);
+        press(&mut app, &fixture, KeyCode::Home);
+        assert_input(&app, 0);
+        assert_eq!(task_state(&app), before);
+        assert!(!fixture.task_path().exists());
+    }
+}
+
+#[test]
+fn ctrl_a_handles_a_bare_section_and_a_mark_joined_to_the_separator() {
+    let fixture = Fixture::new();
+    let start = KeyEvent::new(KeyCode::Char('A'), KeyModifiers::CONTROL);
+
+    for (text, cursor) in [("Work: ", 0), ("Work: \u{301}body", "Work: \u{301}".len())] {
+        let mut app = app_with_texts(&[]);
+        press(&mut app, &fixture, KeyCode::Char('a'));
+        app.handle_paste(text);
+
+        for expected_cursor in [cursor, 0] {
+            press(&mut app, &fixture, start);
+            let Mode::Adding(input, _) = &app.mode else {
+                panic!("expected an add input");
+            };
+            assert_eq!(input.text(), text);
+            assert_eq!(input.cursor(), expected_cursor);
+        }
+    }
+}
+
+#[test]
 fn ctrl_u_clears_a_sectioned_task_body_before_its_prefix() {
     let fixture = Fixture::new();
     let mut app = app_with_texts(&["仕事: old body"]);

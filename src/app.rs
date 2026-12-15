@@ -2080,10 +2080,10 @@ impl App {
                             | KeyCode::PageDown
                     )
             }
-            // Clearing a task body and then its section takes two distinct presses.
+            // Moving to or clearing the body and then the prefix takes distinct presses.
             Mode::Adding(input, _) | Mode::Editing { input, .. }
                 if key.modifiers == KeyModifiers::CONTROL
-                    && matches!(key.code, KeyCode::Char('u' | 'U'))
+                    && matches!(key.code, KeyCode::Char('a' | 'A' | 'u' | 'U'))
                     && input_section_name(input.text()).is_some() =>
             {
                 false
@@ -2203,7 +2203,19 @@ impl App {
             (KeyModifiers::ALT, KeyCode::Char('f' | 'F')) => input.move_word_right(),
             (KeyModifiers::ALT, KeyCode::Char('d' | 'D')) => input.delete_word_after(),
             (KeyModifiers::ALT, KeyCode::Backspace) => input.delete_word_before(),
-            (KeyModifiers::CONTROL, KeyCode::Char('a' | 'A')) => input.set_cursor(0),
+            (KeyModifiers::CONTROL, KeyCode::Char('a' | 'A')) => {
+                if task_input && let Some(section) = input_section_name(input.text()) {
+                    let original_cursor = input.cursor();
+                    // Move over the separator space as a grapheme in case a mark joins it.
+                    input.set_cursor(section.len() + 1);
+                    input.move_right();
+                    if original_cursor <= input.cursor() {
+                        input.set_cursor(0);
+                    }
+                } else {
+                    input.set_cursor(0);
+                }
+            }
             (KeyModifiers::CONTROL, KeyCode::Char('e' | 'E')) => {
                 input.set_cursor(input.text().len())
             }

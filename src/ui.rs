@@ -1460,7 +1460,9 @@ const HELP_GROUPS: &[(&str, &[HelpRow])] = &[
     ]),
     ("While typing", &[
         ("Move cursor", "← / →", "Ctrl+B / Ctrl+F"),
-        ("Start / end of text", "Home / End", "Ctrl+A / Ctrl+E"),
+        ("Start of text", "Home", ""),
+        ("Start of body / text", "", "Ctrl+A"),
+        ("End of text", "End", "Ctrl+E"),
         ("Previous / next word", "Ctrl+← / Ctrl+→", "Alt+B / Alt+F"),
         ("Delete previous word", "Ctrl/Alt+Backspace", "Ctrl+W"),
         ("Delete next word", "", "Alt+D"),
